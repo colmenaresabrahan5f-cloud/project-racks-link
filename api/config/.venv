@@ -1,0 +1,5 @@
+nombre_host="localhost"
+usuario="postgres"
+clave="admin"
+puerto=5432
+base_de_datos="db_proyecto"

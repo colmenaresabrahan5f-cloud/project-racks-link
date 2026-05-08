@@ -1,0 +1,53 @@
+sequenceDiagram
+    autonumber
+    actor Cliente as Usuario (Persona)
+    participant Frontend as Aplicación (App/Web)
+    participant Backend as API Backend
+    participant DB as Base de Datos
+
+    Note over Cliente, Frontend: El usuario abre la aplicación.
+
+    Cliente->>Frontend: Interactúa (Abre la app)
+    activate Frontend
+    
+    Note over Frontend: 1. Recupera tokens almacenados<br/>(Local Storage/Secure Store)
+    
+    Note right of Frontend: Prepara Headers:<br/>Authorization: Bearer [AT]<br/>X-Refresh-Token: [RT]
+    
+    Frontend->>+Backend: POST /api/v1/auth/verify-session<br/>(Headers: Authorization & Refresh)
+    
+    Note over Backend: 2. OAuth2PasswordBearer extrae AT<br/>Validación técnica (Firma/JWT)
+    
+    alt Access Token Malformado/Firma Inválida
+        Backend-->>Frontend: HTTP 401 (Unauthorized)
+        Frontend-->>Cliente: Redirecciona a /Login
+    else Access Token Técnicamente Válido
+        Note over Backend: 3. Verifica expiración (claim 'exp')
+        
+        alt Access Token NO ha expirado (Happy Path)
+            Backend-->>Frontend: HTTP 200 (Sesión OK)
+            Frontend-->>Cliente: Muestra pantalla principal
+        else Access Token SÍ ha expirado
+            Note over Backend: 4. Extrae Refresh Token de Header/Body<br/>Inicia proceso de renovación
+            
+            Backend->>+DB: CONSULTA: ¿Existe RT activo y no revocado?
+            DB-->>-Backend: Datos del RT
+            
+            alt Refresh Token Inválido/Expirado
+                Backend-->>Frontend: HTTP 401 (Sesión expirada)
+                Frontend-->>-Cliente: "Inicie sesión nuevamente"
+                Note over Frontend: Borra tokens locales
+            else Refresh Token Válido en DB
+                Note over Backend: 5. Genera NUEVOS Tokens<br/>(Rotación de seguridad)
+                
+                Backend->>+DB: ACCIÓN: Revoca anterior y guarda nuevo RT
+                DB-->>-Backend: Confirmación
+
+                Backend-->>-Frontend: HTTP 200 (OK: Sesión renovada)<br/>Body: {accessToken, refreshToken}
+                activate Frontend
+                Note over Frontend: 6. Actualiza Local Storage
+                deactivate Frontend
+                Frontend-->>Cliente: Muestra pantalla principal
+            end
+        end
+    end
